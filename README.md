@@ -10,30 +10,68 @@ A self-hosted YouTube player built for the Tesla in-car browser. Video decodes v
 2. **Off-Main-Thread Worker (`web/src/player/player.worker.ts`):** Streams MPEG-TS with `fetch().body.getReader()`, demuxes 188-byte TS packets into H.264 AVCC + AAC ADTS frames, decodes via WebCodecs `VideoDecoder`, and draws `VideoFrame`s onto a 2D `OffscreenCanvas` using a `setTimeout` loop (surviving Tesla Drive-mode `requestAnimationFrame` throttling) and a smooth PLL clock.
 3. **Web Audio Engine (`web/src/player/audioEngine.ts`):** Decodes AAC on the main thread via WebCodecs `AudioDecoder` (with `AudioContext.decodeAudioData` fallback), schedules PCM via `AudioBufferSourceNode`, and reports exact speaker-output timestamps back to the worker.
 
-## Quick Start (Prebuilt Container + Cloudflare Tunnel)
+## Quick Start (Docker Compose)
 
-Prebuilt multi-arch (`linux/amd64`, `linux/arm64`) images are published to GitHub Container Registry:
+Prebuilt multi-arch (`linux/amd64`, `linux/arm64`) images are published to GitHub Container Registry (`ghcr.io/haydenkz/tesla-tube:latest`). WebCodecs (`VideoDecoder`) requires **HTTPS** (`SecureContext`) in the Tesla browser.
 
-```bash
-docker pull ghcr.io/haydenkz/tesla-tube:latest
+Save this `docker-compose.yml` anywhere on your server (no need to clone the repo):
+
+```yaml
+services:
+  tesla-play:
+    image: ghcr.io/haydenkz/tesla-tube:latest
+    container_name: tesla-tube
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      - PORT=3000
+      - ACCESS_PIN=${ACCESS_PIN:-}           # Optional 4-8 digit PIN gate
+      - SESSION_SECRET=${SESSION_SECRET:-}   # Optional fixed hex secret for persistent login cookies
+      - MAX_STREAMS=${MAX_STREAMS:-4}
+
+  # Option A: Instant zero-config HTTPS (prints a https://<random>.trycloudflare.com URL)
+  cloudflared-quick:
+    image: cloudflare/cloudflared:latest
+    container_name: tesla-tube-quick-tunnel
+    profiles: ["quick-tunnel"]
+    restart: unless-stopped
+    depends_on:
+      tesla-play:
+        condition: service_healthy
+    command: tunnel --no-autoupdate --url http://tesla-play:3000
+
+  # Option B: Permanent custom domain via Cloudflare Zero Trust Tunnel
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: tesla-tube-tunnel
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    depends_on:
+      tesla-play:
+        condition: service_healthy
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:-}
 ```
 
-WebCodecs (`VideoDecoder`) requires **HTTPS** (`SecureContext`) in the Tesla browser.
-
-### Instant HTTPS Test (`trycloudflare.com`, no account needed)
+### Option A — Instant HTTPS Test (`trycloudflare.com`, no account needed)
 ```bash
 docker compose --profile quick-tunnel up
 ```
 Open the `https://<random>.trycloudflare.com` URL printed in the logs in your Tesla browser.
 
-### Permanent Custom Domain
+### Option B — Permanent Custom Domain (Cloudflare Tunnel)
 1. Create a Cloudflare Zero Trust Tunnel pointing your hostname (e.g. `play.yourdomain.com`) to `http://tesla-play:3000`.
-2. Copy `.env.example` to `.env`, set `CLOUDFLARE_TUNNEL_TOKEN`, and optionally set `ACCESS_PIN` and `SESSION_SECRET`.
+2. Create a `.env` file with `CLOUDFLARE_TUNNEL_TOKEN=...` (and optionally `ACCESS_PIN=1234` and a random `SESSION_SECRET`).
 3. Start the stack:
 ```bash
-cp .env.example .env
 docker compose --profile tunnel up -d
 ```
+
+### Option C — Own Reverse Proxy (Caddy / Nginx / Traefik / Tailscale Funnel)
+```bash
+docker compose up -d
+```
+Then proxy HTTPS traffic to `http://127.0.0.1:3000` (disable response buffering for `/api/youtube/stream/`).
 
 ## Local Development
 
