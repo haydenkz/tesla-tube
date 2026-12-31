@@ -1,0 +1,21 @@
+{
+  "name": "tesla-play",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "web"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n server,web -c cyan,magenta \"npm run dev:server\" \"npm run dev -w web\"",
+    "dev:server": "cd server && go run ./cmd/tesla-play",
+    "build": "npm run build -w web && npm run build:server",
+    "build:server": "cd server && go build -o ../bin/tesla-play ./cmd/tesla-play",
+    "start": "./bin/tesla-play",
+    "test": "npm run test -w web && npm run test:server",
+    "test:server": "cd server && go test -race -v ./...",
+    "typecheck": "npm run typecheck -w web && (cd server && go vet ./...)"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

@@ -1,0 +1,42 @@
+services:
+  tesla-play:
+    image: ghcr.io/haydenkz/tesla-tube:latest
+    build: .
+    container_name: tesla-tube
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - PORT=3000
+      - ACCESS_PIN=${ACCESS_PIN:-}
+      - SESSION_SECRET=${SESSION_SECRET:-}
+      - MAX_STREAMS=${MAX_STREAMS:-4}
+      - YT_DLP_COOKIES=${YT_DLP_COOKIES:-}
+
+  # Zero-config HTTPS testing: prints a live https://<random>.trycloudflare.com URL
+  # Run with: docker compose --profile quick-tunnel up
+  cloudflared-quick:
+    image: cloudflare/cloudflared:latest
+    container_name: tesla-tube-quick-tunnel
+    profiles: ["quick-tunnel"]
+    restart: unless-stopped
+    depends_on:
+      tesla-play:
+        condition: service_healthy
+    command: tunnel --no-autoupdate --url http://tesla-play:3000
+
+  # Permanent custom domain via Cloudflare Zero Trust Tunnel
+  # Set CLOUDFLARE_TUNNEL_TOKEN in .env and point the tunnel's public hostname to http://tesla-play:3000
+  # Run with: docker compose --profile tunnel up -d
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: tesla-tube-tunnel
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    depends_on:
+      tesla-play:
+        condition: service_healthy
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:-}
