@@ -107,9 +107,9 @@ jobs:
 
           Supports \`linux/amd64\` and \`linux/arm64\`.
 
-          ### Quick Start (Instant HTTPS via Cloudflare Tunnel)
+          ### Quick Start
           \`\`\`bash
-          docker compose --profile quick-tunnel up
+          docker compose up -d
           \`\`\`
           EOF
           )
