@@ -175,7 +175,7 @@ export function App() {
               <Play className="w-4 h-4 fill-white ml-0.5" />
             </div>
             <span className="font-semibold text-base tracking-tight hidden sm:inline">
-              TeslaPlay
+              TeslaTube
             </span>
           </button>
 

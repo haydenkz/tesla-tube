@@ -37,7 +37,7 @@ func main() {
 	if cfg.AccessPin != "" {
 		authLabel = "enabled"
 	}
-	log.Printf("[tesla-play] Go server listening on http://%s (PIN auth: %s, max streams: %d)", addr, authLabel, cfg.MaxStreams)
+	log.Printf("[teslatube] Go server listening on http://%s (PIN auth: %s, max streams: %d)", addr, authLabel, cfg.MaxStreams)
 
 	errCh := make(chan error, 1)
 	go func() {
@@ -51,9 +51,9 @@ func main() {
 
 	select {
 	case err := <-errCh:
-		log.Fatalf("[tesla-play] server error: %v", err)
+		log.Fatalf("[teslatube] server error: %v", err)
 	case sig := <-sigCh:
-		log.Printf("[tesla-play] received %s, shutting down...", sig)
+		log.Printf("[teslatube] received %s, shutting down...", sig)
 		st.KillAll()
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
